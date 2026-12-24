@@ -1,0 +1,9 @@
+[package]
+name = "gpssim-signal"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+gpssim-gnss-core = { path = "../gnss-core" }
