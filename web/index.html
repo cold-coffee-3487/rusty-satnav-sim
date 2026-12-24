@@ -31,9 +31,37 @@
 <body>
   <div id="cesiumContainer"></div>
   <div id="message">Loading ../data/demo.czml …</div>
+  <!-- Optional local config. Copy config.example.js to config.js and add a
+       Cesium ion token there. config.js is gitignored. If it is absent, the
+       page falls back to OpenStreetMap imagery and ellipsoid terrain. -->
+  <script src="config.js"></script>
   <script>
+    const ionToken = window.GPS_SIM_CESIUM_ION_TOKEN;
+    const useIon =
+      typeof ionToken === 'string' &&
+      ionToken.trim().length > 0 &&
+      ionToken.trim() !== 'PASTE_YOUR_CESIUM_ION_TOKEN_HERE';
+
+    if (useIon) {
+      Cesium.Ion.defaultAccessToken = ionToken.trim();
+    }
+
     const viewer = new Cesium.Viewer('cesiumContainer', {
-      terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+      ...(useIon
+        ? {
+            baseLayer: Cesium.ImageryLayer.fromWorldImagery({
+              style: Cesium.IonWorldImageryStyle.AERIAL_WITH_LABELS
+            }),
+            terrain: Cesium.Terrain.fromWorldTerrain()
+          }
+        : {
+            baseLayer: new Cesium.ImageryLayer(
+              new Cesium.OpenStreetMapImageryProvider({
+                url: 'https://tile.openstreetmap.org/'
+              })
+            ),
+            terrainProvider: new Cesium.EllipsoidTerrainProvider()
+          }),
       baseLayerPicker: false,
       geocoder: false,
       homeButton: true,
@@ -44,12 +72,19 @@
       fullscreenButton: true
     });
 
+    viewer.scene.globe.show = true;
+    viewer.scene.globe.enableLighting = false;
+    viewer.camera.setView({
+      destination: Cesium.Cartesian3.fromDegrees(-84.1133, 39.7294, 30_000_000)
+    });
+
     Cesium.CzmlDataSource.load('../data/demo.czml')
       .then(dataSource => {
         viewer.dataSources.add(dataSource);
         viewer.zoomTo(dataSource);
         document.getElementById('message').textContent =
-          'Loaded demo.czml. Green = truth, red = estimate, blue = satellites.';
+          `Loaded demo.czml (${useIon ? 'Cesium ion imagery/terrain' : 'OpenStreetMap fallback'}). ` +
+          'Green = truth, red = estimate, blue = satellites.';
       })
       .catch(error => {
         console.error(error);
