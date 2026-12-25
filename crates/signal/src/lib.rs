@@ -7,6 +7,9 @@
 use gpssim_gnss_core::constants::{GPS_CA_CHIP_RATE_HZ, GPS_CA_CODE_LENGTH, GPS_L1_HZ};
 
 /// G2 phase-selection taps for GPS C/A PRN 1..=32, using 1-based stage numbers.
+/// Each satellite in the constellation gets a unique PRN code delay. This ensures
+/// the receiver can distinguish between each satellite in view, all of which 
+/// broadcast on the same carrier frequency.
 const G2_TAPS: [(usize, usize); 32] = [
     (2, 6),
     (3, 7),
@@ -43,19 +46,28 @@ const G2_TAPS: [(usize, usize); 32] = [
 ];
 
 /// Generate the 1023-chip GPS C/A Gold code for a PRN as +/-1 chips.
+/// 1023-chip = 2**10 - 1, so requires a 10-bit register
 pub fn ca_code(prn: u8) -> Option<[i8; GPS_CA_CODE_LENGTH]> {
+    // Only 32 code taps have been defined
     if !(1..=32).contains(&prn) {
         return None;
     }
+    // for the supplied PRN, tap positions tap_a and tap_b
     let (tap_a, tap_b) = G2_TAPS[(prn - 1) as usize];
+    // make 10-element shift registers g1 and g2, initialize to all 1's
     let mut g1 = [1u8; 10];
     let mut g2 = [1u8; 10];
+    // output code array initialized to 0's, will be overwritten
     let mut code = [0i8; GPS_CA_CODE_LENGTH];
 
     for chip in &mut code {
+        // Exclusive OR the tapped position values
+        // A one-index equation:
+        // bit = G1[10] XOR (G2[tap_A] XOR G2[tab_B])
         let bit = g1[9] ^ g2[tap_a - 1] ^ g2[tap_b - 1];
         *chip = if bit == 0 { 1 } else { -1 };
 
+        // Populate Linear-Feedback Shift Registers (LFSR)
         let g1_feedback = g1[2] ^ g1[9];
         let g2_feedback = g2[1] ^ g2[2] ^ g2[5] ^ g2[7] ^ g2[8] ^ g2[9];
         shift_register(&mut g1, g1_feedback);
@@ -64,6 +76,9 @@ pub fn ca_code(prn: u8) -> Option<[i8; GPS_CA_CODE_LENGTH]> {
     Some(code)
 }
 
+/// Implement a shift register on a mutable array.
+/// Provide the feedback value to be inserted into the new
+/// first position.
 fn shift_register(register: &mut [u8; 10], feedback: u8) {
     for i in (1..10).rev() {
         register[i] = register[i - 1];
@@ -71,6 +86,7 @@ fn shift_register(register: &mut [u8; 10], feedback: u8) {
     register[0] = feedback;
 }
 
+/// A sample having in-phase and quadrature-phase amplitude (I/Q)
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ComplexSample {
     pub i: f64,

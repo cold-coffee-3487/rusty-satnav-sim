@@ -1,4 +1,4 @@
-# gps-rust-sim
+# rusty-satnav-sim
 
 A no-deadline hobby GPS/GNSS simulation in Rust: synthetic constellation truth,
 coordinate-frame transformations, pseudorange/Doppler observables, L1 C/A signal
@@ -7,6 +7,9 @@ error metrics, and CesiumJS/CZML visualization.
 
 This is a learning project. The code favors explicit frames, units, and time
 conventions over hiding the navigation math inside a large framework.
+
+All of the initial code was built using AI. I am now going through and documenting
+technical details (also a good learning exercise in itself).
 
 ## Quick start
 
