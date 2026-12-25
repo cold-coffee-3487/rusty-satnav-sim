@@ -11,5 +11,8 @@
     }
   },
   "forwardPorts": [8000],
-  "postCreateCommand": "rustc --version && cargo --version"
+  "postCreateCommand": "rustc --version && cargo --version",
+  "features": {
+    "ghcr.io/devcontainers/features/git-lfs:1": {}
+  }
 }
