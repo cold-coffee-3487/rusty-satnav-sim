@@ -1,15 +1,42 @@
+mod config;
+
 use gpssim_constellation::WalkerConfig;
 use gpssim_czml_export::{build_czml, to_pretty_string, Trajectory};
 use gpssim_gnss_core::{geodetic_to_ecef, EarthRotation, Geodetic, StateEcef, Vec3, VelocityEcef};
 use gpssim_nav::{position_error_metrics, solve_wls};
 use gpssim_observables::{generate_observations, ObservationConfig, ReceiverTruth};
-use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::str;
 
+use config::AppConfig;
+
+// Main function for calling the simulation.
+// Looks for a TOML file "sim_config.toml" in the calling directory.
 fn main() -> ExitCode {
-    match run() {
+    let config_file: &str = "sim_config.toml";
+
+    let config = match AppConfig::load(Path::new(config_file)) {
+        Ok(config) => {
+            println!("Loaded config file: {}", config_file);
+            config
+        }
+        Err(e) => {
+            println!("Error loading config file: {e:?}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    // use config here
+    println!("{}", config.title);
+
+    match run(
+        config.receiver.latitude_deg,
+        config.receiver.longitude_deg,
+        config.receiver.height_m,
+        config.data.data_path,
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
@@ -18,14 +45,19 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let czml_path = parse_czml_path(env::args().skip(1))?;
+fn run(
+    latitude_deg: f64,
+    longitude_deg: f64,
+    height_m: f64,
+    czml_path: PathBuf,
+) -> Result<(), Box<dyn std::error::Error>> {
+    //let czml_path = parse_czml_path(env::args().skip(1))?;
 
     // Scenario epoch is abstract simulation time t=0. The GMST value is a
     // placeholder until an ANISE/hifitime frame provider supplies real Earth
     // orientation for a named UTC epoch.
     let earth = EarthRotation::new(1.0);
-    let receiver_geodetic = Geodetic::from_degrees(39.7294, -84.1133, 250.0);
+    let receiver_geodetic = Geodetic::from_degrees(latitude_deg, longitude_deg, height_m);
     let receiver_ecef = geodetic_to_ecef(receiver_geodetic);
     let receiver_state_eci = earth.ecef_to_eci_state(
         StateEcef {
@@ -38,19 +70,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         state_eci: receiver_state_eci,
         clock_bias_s: 2.0e-6,
         clock_drift_s_per_s: 1.0e-9,
+        earth_rotation: earth,
     };
 
     let satellites = WalkerConfig::gps_like().build();
-    let observations = generate_observations(
-        &satellites,
-        receiver,
-        earth,
-        0.0,
-        ObservationConfig::default(),
-    );
+    let observations =
+        generate_observations(&satellites, receiver, 0.0, ObservationConfig::default());
 
     println!("GPS Rust simulation demo");
-    println!("Receiver: Beavercreek, Ohio (truth)");
+    println!(
+        "Receiver truth at: {} deg latitude, {} deg longitdue, {} height m",
+        latitude_deg, longitude_deg, height_m
+    );
     println!("Visible satellites: {}", observations.len());
     println!();
     println!(" PRN   Elev(deg)   Azim(deg)   Pseudorange(km)   Doppler(Hz)");
@@ -84,40 +115,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("3D error: {:.6} m", metrics.three_dimensional_error_m);
 
-    if let Some(path) = czml_path {
-        let czml = demo_czml(&satellites, receiver, solution.position_eci_m, earth);
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                fs::create_dir_all(parent)?;
-            }
+    let czml = demo_czml(&satellites, receiver, solution.position_eci_m, earth);
+
+    if let Some(parent) = czml_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)?;
         }
-        fs::write(&path, to_pretty_string(&czml)?)?;
-        println!("Wrote CZML to {}", path.display());
     }
+
+    fs::write(&czml_path, to_pretty_string(&czml)?)?;
+    println!("Wrote CZML to {}", czml_path.display());
 
     Ok(())
-}
-
-fn parse_czml_path(
-    mut args: impl Iterator<Item = String>,
-) -> Result<Option<PathBuf>, Box<dyn std::error::Error>> {
-    let mut czml_path = None;
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--czml" => {
-                let Some(path) = args.next() else {
-                    return Err("--czml requires a path".into());
-                };
-                czml_path = Some(PathBuf::from(path));
-            }
-            "--help" | "-h" => {
-                println!("Usage: gpssim-sim [--czml PATH]");
-                std::process::exit(0);
-            }
-            other => return Err(format!("unknown argument: {other}").into()),
-        }
-    }
-    Ok(czml_path)
 }
 
 fn demo_czml(

@@ -307,15 +307,11 @@ mod tests {
             state_eci,
             clock_bias_s: 2.0e-6,
             clock_drift_s_per_s: 0.0,
+            earth_rotation: EarthRotation { gmst0_rad: 0.0 },
         };
         let satellites = WalkerConfig::gps_like().build();
-        let observations = generate_observations(
-            &satellites,
-            receiver,
-            earth,
-            0.0,
-            ObservationConfig::default(),
-        );
+        let observations =
+            generate_observations(&satellites, receiver, 0.0, ObservationConfig::default());
         (earth, receiver, observations)
     }
 

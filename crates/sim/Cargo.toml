@@ -12,3 +12,5 @@ gpssim-observables = { path = "../observables" }
 gpssim-nav = { path = "../nav" }
 gpssim-czml-export = { path = "../czml-export" }
 serde_json.workspace = true
+serde.workspace = true
+toml = "0.9.6"

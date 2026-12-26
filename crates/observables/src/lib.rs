@@ -5,14 +5,16 @@
 
 use gpssim_constellation::Satellite;
 use gpssim_gnss_core::constants::{C_MPS, GPS_L1_WAVELENGTH_M};
-use gpssim_gnss_core::{geodetic_to_ecef, ecef_to_geodetic, EarthRotation, EnuBasis, Geodetic, StateEci, Vec3};
+use gpssim_gnss_core::{
+    ecef_to_geodetic, geodetic_to_ecef, EarthRotation, EnuBasis, Geodetic, StateEci, Vec3,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ReceiverTruth {
     pub state_eci: StateEci,
     pub clock_bias_s: f64,
     pub clock_drift_s_per_s: f64,
-    pub earth_rotation : EarthRotation
+    pub earth_rotation: EarthRotation,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -126,6 +128,7 @@ pub fn observation_for_satellite(
     })
 }
 
+// Determine look angles from receiver to satellite
 fn look_angles(
     satellite_state_eci: StateEci,
     receiver_state_eci: StateEci,
@@ -152,7 +155,12 @@ pub fn line_of_sight_eci(observation: &Observation, receiver_position_eci: Vec3)
 
 /// Generate a receiver location for a specified latitude, longitude, height above elipsoid,
 /// and GMST Earth rotation in radians.
-pub fn generate_receiver_location(lat_deg: f64, lon_deg: f64, height_m: f64, gmst0_rad: f64) -> ReceiverTruth {
+pub fn generate_receiver_location(
+    lat_deg: f64,
+    lon_deg: f64,
+    height_m: f64,
+    gmst0_rad: f64,
+) -> ReceiverTruth {
     let earth = EarthRotation::new(gmst0_rad);
     let ecef = geodetic_to_ecef(Geodetic::from_degrees(lat_deg, lon_deg, height_m));
     let state_eci = earth.ecef_to_eci_state(
@@ -166,7 +174,7 @@ pub fn generate_receiver_location(lat_deg: f64, lon_deg: f64, height_m: f64, gms
         state_eci,
         clock_bias_s: 1.0e-6,
         clock_drift_s_per_s: 0.0,
-        earth_rotation: earth
+        earth_rotation: earth,
     }
 }
 
@@ -181,12 +189,8 @@ mod tests {
         //let earth = EarthRotation::new(1.0);
         let satellites = WalkerConfig::gps_like().build();
         let receiver = generate_receiver_location(-40.0, 30.0, 1000.0, 1.0);
-        let observations = generate_observations(
-            &satellites,
-            receiver,
-            0.0,
-            ObservationConfig::default(),
-        );
+        let observations =
+            generate_observations(&satellites, receiver, 0.0, ObservationConfig::default());
 
         assert!(observations.len() >= 4, "visible={}", observations.len());
         for observation in observations {
@@ -212,7 +216,7 @@ mod tests {
             clock_bias_s: 0.0,
             clock_drift_s_per_s: 0.0,
             // a fake value
-            earth_rotation : EarthRotation { gmst0_rad: 0.0 }
+            earth_rotation: EarthRotation { gmst0_rad: 0.0 },
         };
         assert_eq!(receiver.state_eci.position.0.x, 1.0);
     }
