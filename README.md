@@ -1,6 +1,6 @@
 # rusty-satnav-sim
 
-A no-deadline hobby GPS/GNSS simulation in Rust: synthetic constellation truth,
+A GPS/GNSS simulation in Rust: synthetic constellation truth,
 coordinate-frame transformations, pseudorange/Doppler observables, L1 C/A signal
 generation, weighted least squares, an extended Kalman filter, truth-vs-estimate
 error metrics, and CesiumJS/CZML visualization.
@@ -13,14 +13,16 @@ technical details (also a good learning exercise in itself).
 
 ## Quick start
 
+1) Ensure the TOML config file "sim_config.toml" is in the cargo run execution folder.
+2) Ensure the directory exits for writing the Cesium czml file. Path is specified in sim_config.toml.
+
 ```bash
 cargo test --workspace
 cargo run -p gpssim-sim --release
-cargo run -p gpssim-sim --release -- --czml data/demo.czml
 ```
 
-The demo places a receiver near Beavercreek, Ohio, generates observations from a
-24-satellite GPS-like Walker constellation, solves an epoch position/clock state
+The generates observations from the receiver location defined in sim_config.toml, 
+for a 24-satellite GPS-like Walker constellation, solves an epoch position/clock state
 with weighted least squares, and prints truth-vs-estimate error.
 
 To view CZML, serve the project directory over HTTP and open `web/index.html`:
