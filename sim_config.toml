@@ -1,0 +1,9 @@
+title = "SATNAV Sim"
+
+[receiver]
+latitude_deg = -40.0
+longitude_deg = 80.0
+height_m = 250.0
+
+[data]
+data_path = "./data/demo.czml"
